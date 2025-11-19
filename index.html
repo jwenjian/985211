@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEURAL LINK | University Scanner</title>
+  <link rel="stylesheet" href="https://unpkg.com/augmented-ui@2/augmented-ui.min.css">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;500;700&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --neon-cyan: #00f3ff;
+      --neon-pink: #ff0055;
+      --neon-yellow: #fcee0a;
+      --neon-red: #ff2a2a;
+      --bg-dark: #020204;
+      --panel-bg: rgba(10, 20, 30, 0.85);
+
+      --ui-color: var(--neon-cyan);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--ui-color);
+      font-family: 'Rajdhani', sans-serif;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    /* ====================
+           背景特效：3D 移动网格
+           ==================== */
+    .scene {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      perspective: 1000px;
+      overflow: hidden;
+      z-index: -2;
+      background: radial-gradient(circle at center top, #1a2a3a 0%, #000000 80%);
+    }
+
+    .grid {
+      position: absolute;
+      width: 300%;
+      /* 宽一点以覆盖旋转后的边缘 */
+      height: 200%;
+      top: -50%;
+      left: -100%;
+      background-image:
+        linear-gradient(transparent 0%, rgba(0, 243, 255, 0.3) 2px, transparent 3px),
+        linear-gradient(90deg, transparent 0%, rgba(0, 243, 255, 0.3) 2px, transparent 3px);
+      background-size: 80px 80px;
+      transform: rotateX(80deg) translateY(0);
+      animation: moveGrid 5s linear infinite;
+      box-shadow: 0 0 100px rgba(0, 243, 255, 0.2);
+    }
+
+    @keyframes moveGrid {
+      0% {
+        background-position: 0 0;
+      }
+
+      100% {
+        background-position: 0 80px;
+      }
+    }
+
+    /* 远处的地平线光晕 */
+    .horizon-glow {
+      position: absolute;
+      top: 40%;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: var(--neon-cyan);
+      box-shadow: 0 0 60px 20px var(--neon-cyan);
+      opacity: 0.5;
+      z-index: -1;
+    }
+
+    /* ====================
+           CRT 屏幕特效层
+           ==================== */
+    .crt-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+      background-size: 100% 2px, 3px 100%;
+      pointer-events: none;
+      z-index: 100;
+      opacity: 0.6;
+    }
+
+    .vignette {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, transparent 50%, black 150%);
+      pointer-events: none;
+      z-index: 101;
+    }
+
+    /* ====================
+           UI 主容器
+           ==================== */
+    .scanner-container {
+      width: 500px;
+      padding: 50px 40px;
+      text-align: center;
+      position: relative;
+      background: var(--panel-bg);
+      backdrop-filter: blur(5px);
+      z-index: 10;
+      border: 1px solid rgba(0, 243, 255, 0.1);
+
+      /* Augmented UI Settings */
+      --aug-border: 2px;
+      --aug-border-bg: var(--ui-color);
+      --aug-inlay-bg: transparent;
+      --aug-clip-tl1: initial;
+      --aug-clip-br1: initial;
+      --aug-tr: 40px;
+      --aug-bl: 40px;
+      --aug-t: 10px;
+      --aug-t-height: 5px;
+      /* Top Notch */
+
+      box-shadow: 0 0 30px rgba(0, 243, 255, 0.1);
+      transition: --aug-border-bg 0.3s, box-shadow 0.3s;
+    }
+
+    /* 错误状态下的容器样式 */
+    .scanner-container.error-state {
+      --ui-color: var(--neon-red);
+      --aug-border-bg: var(--neon-red);
+      box-shadow: 0 0 30px rgba(255, 42, 42, 0.3);
+      animation: shake 0.4s cubic-bezier(.36, .07, .19, .97) both;
+    }
+
+    @keyframes shake {
+
+      10%,
+      90% {
+        transform: translate3d(-1px, 0, 0);
+      }
+
+      20%,
+      80% {
+        transform: translate3d(2px, 0, 0);
+      }
+
+      30%,
+      50%,
+      70% {
+        transform: translate3d(-4px, 0, 0);
+      }
+
+      40%,
+      60% {
+        transform: translate3d(4px, 0, 0);
+      }
+    }
+
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 2rem;
+      margin: 0 0 40px 0;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      text-shadow: 0 0 10px var(--ui-color);
+      color: var(--ui-color);
+    }
+
+    .input-section {
+      position: relative;
+      margin-bottom: 30px;
+    }
+
+    /* 输入框 */
+    input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      border: none;
+      color: #fff;
+      padding: 20px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.2rem;
+      text-align: center;
+      outline: none;
+      letter-spacing: 2px;
+    }
+
+    .input-wrapper {
+      --aug-border: 1px;
+      --aug-border-bg: #334;
+      --aug-tl: 15px;
+      --aug-br: 15px;
+    }
+
+    input:focus {
+      color: var(--neon-cyan);
+    }
+
+    /* 按钮 */
+    button {
+      width: 100%;
+      background: transparent;
+      color: var(--ui-color);
+      border: none;
+      padding: 20px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      cursor: pointer;
+      margin-top: 20px;
+      text-shadow: 0 0 5px var(--ui-color);
+
+      /* Augmented Button */
+      --aug-border: 2px;
+      --aug-border-bg: var(--ui-color);
+      --aug-tr: 15px;
+      --aug-bl: 15px;
+
+      transition: all 0.2s;
+    }
+
+    button:hover {
+      background: var(--ui-color);
+      color: #000;
+      box-shadow: 0 0 20px var(--ui-color);
+    }
+
+    /* 结果区域 */
+    #result-display {
+      margin-top: 40px;
+      min-height: 100px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.5s ease;
+    }
+
+    #result-display.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .status-label {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.5);
+      letter-spacing: 2px;
+      margin-bottom: 10px;
+    }
+
+    .result-tag {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-shadow: 0 0 20px currentColor;
+    }
+
+    /* 状态颜色 */
+    .color-985 {
+      color: var(--neon-pink);
+    }
+
+    .color-211 {
+      color: var(--neon-yellow);
+    }
+
+    .color-warn {
+      color: #ff8800;
+    }
+
+    /* 黄色警告 */
+    .color-err {
+      color: var(--neon-red);
+    }
+
+    /* 红色错误 */
+
+    /* 装饰性文字 */
+    .deco-text {
+      position: absolute;
+      font-size: 0.6rem;
+      color: rgba(0, 243, 255, 0.3);
+      writing-mode: vertical-rl;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      letter-spacing: 3px;
+      pointer-events: none;
+    }
+
+    /* 加载覆盖层 */
+    #loader {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.9);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 50;
+      visibility: hidden;
+      opacity: 0;
+      transition: 0.3s;
+      flex-direction: column;
+    }
+
+    #loader.show {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .scan-line-anim {
+      width: 100%;
+      height: 4px;
+      background: var(--neon-cyan);
+      box-shadow: 0 0 20px var(--neon-cyan);
+      animation: scanDown 1.5s infinite ease-in-out;
+    }
+
+    @keyframes scanDown {
+      0% {
+        transform: translateY(-100px) scaleX(0.1);
+        opacity: 0;
+      }
+
+      50% {
+        transform: translateY(0) scaleX(1);
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateY(100px) scaleX(0.1);
+        opacity: 0;
+      }
+    }
+
+    /* ====================
+           新增：底部链接样式
+           ==================== */
+        .footer-links {
+            margin-top: 40px;
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 20px;
+        }
+
+        .link-btn {
+            flex: 1;
+            text-decoration: none;
+            color: rgba(255,255,255,0.6);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.75rem;
+            padding: 8px 0;
+            text-align: center;
+            display: block;
+            transition: all 0.3s;
+            position: relative;
+            
+            /* 小型的 augmented 效果 */
+            --aug-border: 1px;
+            --aug-border-bg: rgba(255,255,255,0.2);
+            --aug-tl: 8px;
+            --aug-br: 8px;
+        }
+
+        .link-btn:hover {
+            color: #000;
+            background: var(--ui-color);
+            --aug-border-bg: var(--ui-color);
+            box-shadow: 0 0 10px var(--ui-color);
+            font-weight: bold;
+        }
+  </style>
+</head>
+
+<body>
+
+  <div class="scene">
+    <div class="horizon-glow"></div>
+    <div class="grid"></div>
+  </div>
+  <div class="crt-overlay"></div>
+  <div class="vignette"></div>
+
+  <div class="scanner-container" id="main-panel" data-augmented-ui="tl-clip tr-clip br-clip bl-clip border t-clip-x">
+
+    <div class="deco-text">985 / 211 高校查询系统</div>
+
+    <h1>985 / 211 计划查询</h1>
+
+    <div class="input-section">
+      <div class="input-wrapper" data-augmented-ui="tl-clip br-clip border">
+        <input type="text" id="uniInput" placeholder="输入高校名称" autocomplete="off">
+      </div>
+
+      <button onclick="initiateScan()" data-augmented-ui="tr-clip bl-clip border">
+        开始查询
+      </button>
+    </div>
+
+    <div id="result-display">
+      <div class="status-label" id="status-label">查询结果</div>
+      <div id="result-text" class="result-tag"></div>
+    </div>
+
+    <div class="footer-links">
+      <a href="http://www.moe.gov.cn/srcsite/A22/s7065/200612/t20061206_128833.html" target="_blank" class="link-btn"
+        data-augmented-ui="tl-clip br-clip border">
+        教育部 985 高校名单
+      </a>
+      <a href="http://www.moe.gov.cn/srcsite/A22/s7065/200512/t20051223_82762.html" target="_blank" class="link-btn"
+        data-augmented-ui="tl-clip br-clip border">
+        教育部 211 高校名单
+      </a>
+    </div>
+
+    <div id="loader" data-augmented-ui="tl-clip tr-clip br-clip bl-clip">
+      <div style="color: var(--neon-cyan); font-family: 'Orbitron'; margin-bottom: 20px; letter-spacing: 2px;">
+        数据库查询中...
+      </div>
+      <div class="scan-line-anim"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // 数据源
+    const list985 = [
+      "北京大学",
+      "中国人民大学",
+      "清华大学",
+      "北京航空航天大学",
+      "北京理工大学",
+      "中国农业大学",
+      "北京师范大学",
+      "中央民族大学",
+      "南开大学",
+      "天津大学",
+      "大连理工大学",
+      "东北大学",
+      "吉林大学",
+      "哈尔滨工业大学",
+      "复旦大学",
+      "同济大学",
+      "上海交通大学",
+      "华东师范大学",
+      "南京大学",
+      "东南大学",
+      "浙江大学",
+      "中国科学技术大学",
+      "厦门大学",
+      "山东大学",
+      "中国海洋大学",
+      "武汉大学",
+      "华中科技大学",
+      "湖南大学",
+      "中南大学",
+      "国防科学技术大学",
+      "中山大学",
+      "华南理工大学",
+      "四川大学",
+      "电子科技大学",
+      "重庆大学",
+      "西安交通大学",
+      "西北工业大学",
+      "西北农林科技大学",
+      "兰州大学"
+    ];
+
+    const list211 = [
+      "北京大学",
+      "中国人民大学",
+      "清华大学",
+      "北京交通大学",
+      "北京工业大学",
+      "北京航空航天大学",
+      "北京理工大学",
+      "北京科技大学",
+      "北京化工大学",
+      "北京邮电大学",
+      "中国农业大学",
+      "北京林业大学",
+      "北京中医药大学",
+      "北京师范大学",
+      "北京外国语大学",
+      "中国传媒大学",
+      "中央财经大学",
+      "对外经济贸易大学",
+      "北京体育大学",
+      "中央音乐学院",
+      "中央民族大学",
+      "中国政法大学",
+      "华北电力大学",
+      "南开大学",
+      "天津大学",
+      "天津医科大学",
+      "河北工业大学",
+      "太原理工大学",
+      "内蒙古大学",
+      "辽宁大学",
+      "大连理工大学",
+      "东北大学",
+      "大连海事大学",
+      "吉林大学",
+      "延边大学",
+      "东北师范大学",
+      "哈尔滨工业大学",
+      "哈尔滨工程大学",
+      "东北农业大学",
+      "东北林业大学",
+      "复旦大学",
+      "同济大学",
+      "上海交通大学",
+      "华东理工大学",
+      "东华大学",
+      "华东师范大学",
+      "上海外国语大学",
+      "上海财经大学",
+      "上海大学",
+      "第二军医大学",
+      "南京大学",
+      "苏州大学",
+      "东南大学",
+      "南京航空航天大学",
+      "南京理工大学",
+      "中国矿业大学",
+      "河海大学",
+      "江南大学",
+      "南京农业大学",
+      "中国药科大学",
+      "南京师范大学",
+      "浙江大学",
+      "安徽大学",
+      "中国科学技术大学",
+      "合肥工业大学",
+      "厦门大学",
+      "福州大学",
+      "南昌大学",
+      "山东大学",
+      "中国海洋大学",
+      "中国石油大学",
+      "郑州大学",
+      "武汉大学",
+      "华中科技大学",
+      "中国地质大学",
+      "武汉理工大学",
+      "华中农业大学",
+      "华中师范大学",
+      "中南财经政法大学",
+      "湖南大学",
+      "中南大学",
+      "湖南师范大学",
+      "国防科学技术大学",
+      "中山大学",
+      "暨南大学",
+      "华南理工大学",
+      "华南师范大学",
+      "广西大学",
+      "海南大学",
+      "四川大学",
+      "西南交通大学",
+      "电子科技大学",
+      "四川农业大学",
+      "西南财经大学",
+      "重庆大学",
+      "西南大学",
+      "贵州大学",
+      "云南大学",
+      "西藏大学",
+      "西北大学",
+      "西安交通大学",
+      "西北工业大学",
+      "西安电子科技大学",
+      "长安大学",
+      "西北农林科技大学",
+      "陕西师范大学",
+      "第四军医大学",
+      "兰州大学",
+      "青海大学",
+      "宁夏大学",
+      "新疆大学",
+      "石河子大学"
+    ];
+
+    const mainPanel = document.getElementById('main-panel');
+    const loader = document.getElementById('loader');
+    const resultDisplay = document.getElementById('result-display');
+    const resultText = document.getElementById('result-text');
+    const statusLabel = document.getElementById('status-label');
+    const inputField = document.getElementById('uniInput');
+
+    // 回车监听
+    inputField.addEventListener("keypress", (e) => { if (e.key === "Enter") initiateScan(); });
+
+    // 文字解码动画效果
+    function glitchText(element, finalText, colorClass) {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*';
+      let iterations = 0;
+      element.className = `result-tag ${colorClass}`; // 设置最终颜色
+
+      const interval = setInterval(() => {
+        element.innerText = finalText
+          .split('')
+          .map((letter, index) => {
+            if (index < iterations) return finalText[index];
+            return chars[Math.floor(Math.random() * chars.length)];
+          })
+          .join('');
+
+        if (iterations >= finalText.length) clearInterval(interval);
+        iterations += 1 / 2; // 控制解码速度
+      }, 30);
+    }
+
+    function initiateScan() {
+      const rawName = inputField.value.trim();
+
+      // 重置 UI 状态
+      mainPanel.classList.remove('error-state');
+      resultDisplay.classList.remove('active');
+      document.documentElement.style.setProperty('--ui-color', '#00f3ff'); // Reset to Cyan
+
+      if (!rawName) return;
+
+      // 1. 显示加载动画
+      loader.classList.add('show');
+
+      setTimeout(() => {
+        loader.classList.remove('show');
+        resultDisplay.classList.add('active');
+
+        // 2. 核心逻辑判断
+
+        // 逻辑分支 A: 格式验证 (假设大学名字至少包含 "大学", "学院", "校")
+        // 这是一个简单的过滤器，防止用户输入 "Hello" 导致显示 "双非"
+        const isValidFormat = /大学|学院|校/.test(rawName);
+
+        if (!isValidFormat) {
+          // 错误状态：格式不对
+          handleError("输入有误", "错误：请输入大学名称");
+          return;
+        }
+
+        const is985 = list985.includes(rawName);
+        const is211 = list211.some(u => u === rawName) || is985;
+
+        if (is985) {
+          statusLabel.innerText = "IDENTITY CONFIRMED :: ELITE TIER 1";
+          glitchText(resultText, "985 高校 & 211 高校", "color-985");
+        } else if (is211) {
+          statusLabel.innerText = "IDENTITY CONFIRMED :: ELITE TIER 2";
+          glitchText(resultText, "211 高校", "color-211");
+        } else {
+          // 逻辑分支 B: 格式正确，但不在名单内 (双非)
+          // 这里我们让它看起来像一个警告，而不是普通的文本
+          statusLabel.innerText = "WARNING :: NOT IN ELITE DATABASE";
+          glitchText(resultText, "双非院校", "color-warn");
+          // 也可以选择让 UI 变成橙色
+          document.documentElement.style.setProperty('--ui-color', '#ff8800');
+        }
+
+      }, 1500);
+    }
+
+    function handleError(status, msg) {
+      // 触发错误特效
+      mainPanel.classList.add('error-state');
+      document.documentElement.style.setProperty('--ui-color', '#ff2a2a'); // Change theme to Red
+
+      statusLabel.innerText = status;
+      statusLabel.style.color = "#ff2a2a";
+
+      resultText.innerText = msg;
+      resultText.className = "result-tag color-err";
+    }
+
+  </script>
+</body>
+
+</html>
